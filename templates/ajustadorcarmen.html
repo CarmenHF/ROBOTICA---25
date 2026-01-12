@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SCARA CALIBRATOR (PIVOT FIX)</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #1a1a1a; font-family: sans-serif; color: white; }
+        #controls {
+            position: absolute; top: 20px; right: 20px;
+            background: rgba(17, 24, 39, 0.95); padding: 20px;
+            border-radius: 12px; border: 1px solid #34d399;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6); z-index: 10; width: 300px;
+        }
+        .instructions { font-size: 13px; color: #e2e8f0; margin-bottom: 15px; line-height: 1.4; }
+        label, select, button { display: block; margin-bottom: 10px; font-size: 14px; color: white; width: 100%; }
+        select { background: #374151; border: 1px solid #4b5563; padding: 8px; border-radius: 6px; }
+        button { 
+            padding: 10px; background: #34d399; color: black; border: none; border-radius: 6px; 
+            cursor: pointer; font-weight: bold; text-transform: uppercase;
+        }
+        button:hover { background: #10b981; }
+        .highlight { color: #facc15; font-weight: bold; }
+    </style>
+
+    <script type="importmap">
+        { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+    </script>
+</head>
+<body>
+
+    <div id="controls">
+        <h3 style="margin-top:0; color:#34d399;">CALIBRADOR DE PIVOTE</h3>
+        <div class="instructions">
+            1. Selecciona <b>"Eslabon 2"</b>.<br>
+            2. La pieza se pondrá transparente.<br>
+            3. Verás un <span class="highlight">EJE DE COLORES</span> flotando.<br>
+            4. Mueve la pieza hasta que el <b>AGUJERO</b> del motor coincida exactamente con ese eje.<br>
+            5. Pulsa <b>IMPRIMIR</b> y copia el código.
+        </div>
+        
+        <label>Pieza a Calibrar:</label>
+        <select id="component-selector">
+            <option value="none">-- Seleccionar --</option>
+        </select>
+        
+        <div style="margin: 10px 0; font-size: 12px; color: #9ca3af;">
+            TECLAS: <b>T</b> (Mover) | <b>R</b> (Rotar)
+        </div>
+
+        <button id="print-coords">IMPRIMIR COORDENADAS</button>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+        import { TransformControls } from 'three/addons/controls/TransformControls.js';
+
+        // --- 1. ESCENA ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x111111);
+        scene.fog = new THREE.Fog(0x111111, 50, 200);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(40, 60, 60);
+        camera.lookAt(0, 10, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+
+        const transformControls = new TransformControls(camera, renderer.domElement);
+        transformControls.setSpace('local'); // Importante: Mover en ejes locales
+        scene.add(transformControls);
+
+        // --- LUCES ---
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+        scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 2);
+        dirLight.position.set(20, 50, 20);
+        scene.add(dirLight);
+
+        // --- AYUDAS VISUALES ---
+        const gridHelper = new THREE.GridHelper(100, 20, 0x444444, 0x222222);
+        scene.add(gridHelper);
+
+        // --- 2. ESTRUCTURA CINEMÁTICA ---
+        // Estos valores NO SE TOCAN, son la física del robot
+        const KIN_L1 = 28.9818176; 
+        const KIN_BASE_H = 12.3;
+
+        // Grupos
+        const baseGroup = new THREE.Group();
+        // Pon aquí la coordenada de la BASE que ya sabes que está bien:
+        baseGroup.position.set(0.06407084, 0.00000000, -0.05865405);
+        scene.add(baseGroup);
+
+        const pivotQ1 = new THREE.Group();
+        pivotQ1.position.y = KIN_BASE_H;
+        scene.add(pivotQ1);
+
+        const pivotQ2 = new THREE.Group();
+        pivotQ2.position.x = KIN_L1; // Aquí es donde ocurre la magia
+        pivotQ1.add(pivotQ2);
+
+        // *** AQUI ESTA LA CLAVE DEL ARREGLO ***
+        // Este eje muestra el punto de rotación real del motor 2.
+        // Tienes que alinear el agujero de tu STL con este eje.
+        const pivotHelper = new THREE.AxesHelper(15);
+        // Hacemos el eje más grueso visualmente (truco visual)
+        pivotHelper.material.linewidth = 5; 
+        pivotQ2.add(pivotHelper);
+
+        // --- 3. CARGA DE STLS ---
+        const loader = new STLLoader();
+        const componentMap = {};
+        const basePath = '/static/models/'; 
+
+        // Materiales
+        const matSolid = new THREE.MeshStandardMaterial({ color: 0x555555, flatShading: true });
+        // Material fantasma para ver a través de la pieza y ver el eje
+        const matGhost = new THREE.MeshStandardMaterial({ 
+            color: 0xffe01a, 
+            transparent: true, 
+            opacity: 0.6, 
+            depthTest: false, // Para verlo siempre por encima
+            side: THREE.DoubleSide
+        });
+
+        function loadPart(file, name, parent, isGhost = false) {
+            loader.load(encodeURI(basePath + file), geo => {
+                geo.computeVertexNormals();
+                const mat = isGhost ? matGhost : matSolid;
+                const mesh = new THREE.Mesh(geo, mat);
+                mesh.name = name;
+                mesh.scale.set(0.1, 0.1, 0.1); // Escala base
+                
+                // Rotación inicial de referencia (90 grados suele ser el estándar)
+                mesh.rotation.x = -Math.PI / 2; 
+
+                parent.add(mesh);
+                componentMap[name] = mesh;
+                
+                const opt = document.createElement('option');
+                opt.value = name;
+                opt.text = name;
+                document.getElementById('component-selector').add(opt);
+            });
+        }
+
+        // Cargamos solo lo necesario para calibrar el Eslabón 2
+        loadPart('ESLABON1.STL', 'Eslabon 1 (Referencia)', pivotQ1, false);
+        loadPart('ESLABON123.STL', 'Eslabon 2', pivotQ2, true); // <--- ESTE ES EL GHOST
+
+        // --- 4. CONTROLES ---
+        const selector = document.getElementById('component-selector');
+        
+        selector.addEventListener('change', (e) => {
+            transformControls.detach();
+            const mesh = componentMap[e.target.value];
+            if (mesh) {
+                transformControls.attach(mesh);
+            }
+        });
+
+        transformControls.addEventListener('dragging-changed', (event) => {
+            controls.enabled = !event.value;
+        });
+
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 't') transformControls.setMode('translate');
+            if (event.key === 'r') transformControls.setMode('rotate');
+        });
+
+        // --- 5. IMPRIMIR ---
+        document.getElementById('print-coords').addEventListener('click', () => {
+            const mesh = transformControls.object;
+            if(!mesh) return alert("Selecciona una pieza primero");
+
+            const p = mesh.position;
+            const r = mesh.rotation;
+            
+            console.clear();
+            console.log("%c CÓDIGO CORREGIDO PARA PEGAR EN TU PROYECTO:", "color: #34d399; font-size: 14px; font-weight: bold;");
+            console.log("---------------------------------------------------");
+            console.log(`
+// Reemplaza la carga de ESLABON123.STL con esto:
+loader.load(encodeURI(basePath + 'ESLABON123.STL'), geometry => {
+    const mesh = makeMeshFromSTL(geometry, matYellow);
+    
+    // COORDENADAS DE PIVOTE CORREGIDAS:
+    mesh.position.set(${p.x.toFixed(5)}, ${p.y.toFixed(5)}, ${p.z.toFixed(5)});
+    mesh.rotation.set(${r.x.toFixed(5)}, ${r.y.toFixed(5)}, ${r.z.toFixed(5)});
+    mesh.scale.set(0.1, 0.1, 0.1);
+    
+    pivotQ2.add(mesh);
+});
+            `);
+            console.log("---------------------------------------------------");
+            alert("¡Código generado en la Consola (F12)!");
+        });
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>

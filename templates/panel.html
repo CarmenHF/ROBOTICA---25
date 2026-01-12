@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SCARA CONTROL | MODERN UI</title>
+    <style>
+        /* --- ESTILO GENERAL (CLEAN UI) --- */
+        body { 
+            margin: 0; 
+            overflow: hidden; 
+            background-color: #f3f4f6; /* Fondo Claro */
+            font-family: 'Segoe UI', sans-serif; 
+            color: #1f2937; /* Texto oscuro */
+            user-select: none;
+        }
+
+        /* Fuente técnica */
+        @import url('https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;700&display=swap');
+        .tech-font { font-family: 'Roboto Mono', monospace; }
+
+        /* --- BARRA SUPERIOR (HEADER) --- */
+        .top-hud {
+            position: absolute; top: 0; left: 0; width: 100%; height: 60px;
+            background: white;
+            border-bottom: 1px solid #e5e7eb;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 0 30px; box-sizing: border-box; z-index: 1000;
+        }
+
+        .hud-title {
+            font-family: 'Segoe UI', sans-serif; font-weight: 800; font-size: 22px;
+            color: #7c3aed; /* Morado Primario */
+            letter-spacing: 1px;
+        }
+
+        /* --- BOTONES HEADER --- */
+        #toggle-pendant-btn {
+            background: #f3f4f6; color: #4b5563; border: 1px solid #d1d5db;
+            padding: 8px 15px; cursor: pointer; font-size: 12px; border-radius: 6px;
+            font-weight: bold; transition: all 0.2s;
+        }
+        #toggle-pendant-btn:hover { background: #e5e7eb; color: #7c3aed; }
+
+        /* --- INDICADORES LED --- */
+        .indicators-group { display: flex; gap: 15px; align-items: center; }
+        .led-box { display: flex; flex-direction: column; align-items: center; }
+        .led-label { font-size: 9px; color: #6b7280; margin-top: 2px; font-weight: bold; }
+        .led {
+            width: 12px; height: 12px; border-radius: 50%;
+            background-color: #d1d5db; border: 2px solid #fff;
+            box-shadow: 0 0 0 1px #e5e7eb; transition: all 0.3s;
+        }
+        .led.on-green { background-color: #10b981; box-shadow: 0 0 8px #10b981; }
+        .led.on-purple { background-color: #8b5cf6; box-shadow: 0 0 8px #8b5cf6; }
+        .led.on-red { background-color: #ef4444; box-shadow: 0 0 8px #ef4444; animation: blink 0.5s infinite; }
+        @keyframes blink { 50% { opacity: 0.4; } }
+
+        /* --- BARRA INFERIOR (DASHBOARD) - NUEVA UBICACIÓN --- */
+        .bottom-dashboard {
+            position: absolute; bottom: 0; left: 0; width: 100%; height: 140px;
+            background: rgba(255, 255, 255, 0.95);
+            border-top: 1px solid #e5e7eb;
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 0 40px; box-sizing: border-box;
+            backdrop-filter: blur(10px); z-index: 10;
+        }
+
+        .dashboard-panel {
+            display: flex; flex-direction: column; gap: 5px;
+            padding: 10px; background: #f9fafb; border-radius: 8px; border: 1px solid #f3f4f6;
+            min-width: 200px;
+        }
+        
+        .dash-title { font-size: 11px; color: #9ca3af; font-weight: bold; text-transform: uppercase; margin-bottom: 5px; }
+
+        .data-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; }
+        .data-item { font-size: 13px; color: #374151; display: flex; justify-content: space-between; }
+        .data-val { font-weight: bold; color: #7c3aed; }
+
+        /* Matriz Style Rediseñada */
+        .matrix-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; font-size: 11px; text-align: right; }
+        .mat-cell { background: #fff; padding: 4px; color: #6b7280; border: 1px solid #e5e7eb; border-radius: 3px; }
+        .mat-cell.highlight { background: #f5f3ff; color: #7c3aed; font-weight: bold; border-color: #ddd6fe; }
+
+        /* --- PANEL FLOTANTE IZQUIERDO (CONTROLES IK/LINEAL) --- */
+        .control-sidebar {
+            position: absolute; top: 80px; left: 20px; width: 260px;
+            background: white; border-radius: 12px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+            border: 1px solid #f3f4f6; overflow: hidden; z-index: 20;
+        }
+        .sidebar-section { padding: 15px; border-bottom: 1px solid #f3f4f6; }
+        .sidebar-section:last-child { border-bottom: none; }
+        .section-header { font-size: 12px; font-weight: bold; color: #6b7280; margin-bottom: 10px; display: flex; justify-content: space-between; }
+        
+        .input-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+        .input-row label { font-size: 12px; font-weight: bold; color: #374151; width: 20px; }
+        .input-row input { 
+            width: 100%; margin-left: 10px; padding: 6px; 
+            border: 1px solid #e5e7eb; border-radius: 4px; 
+            font-family: 'Roboto Mono'; font-size: 12px; color: #4b5563; outline: none;
+            text-align: right; background: #f9fafb;
+        }
+        .input-row input:focus { border-color: #8b5cf6; background: white; }
+
+        .btn-action {
+            width: 100%; padding: 8px; border-radius: 6px; border: none; cursor: pointer;
+            font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px;
+            transition: transform 0.1s;
+        }
+        .btn-action:active { transform: translateY(1px); }
+        
+        .btn-ik { background: #8b5cf6; color: white; box-shadow: 0 4px 6px -2px rgba(139, 92, 246, 0.3); }
+        .btn-ik:hover { background: #7c3aed; }
+        
+        .btn-lin { background: white; color: #7c3aed; border: 1px solid #7c3aed; }
+        .btn-lin:hover { background: #f5f3ff; }
+
+        .status-msg { font-size: 10px; text-align: center; color: #9ca3af; margin-top: 5px; height: 12px; }
+
+        /* --- TEACH PENDANT (MODERNO / TABLET STYLE) --- */
+        #pendant-container {
+            position: absolute; top: 80px; right: 20px; width: 360px;
+            z-index: 500; transform-origin: top right; transform: scale(0.9); 
+        }
+
+        .pendant-case {
+            background-color: #ffffff;
+            border-radius: 20px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            border: 1px solid #e5e7eb;
+            padding: 20px;
+            display: flex; flex-direction: column; gap: 15px;
+            position: relative;
+        }
+        /* Borde decorativo morado arriba */
+        .pendant-case::before { content: ''; position: absolute; top: 0; left: 20px; right: 20px; height: 4px; background: #8b5cf6; border-radius: 0 0 4px 4px; }
+
+        .pendant-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+
+        .e-stop-btn {
+            width: 45px; height: 45px; background: #ef4444; border-radius: 50%;
+            box-shadow: 0 4px 6px rgba(239, 68, 68, 0.4); border: 2px solid #fee2e2;
+            cursor: pointer; color: white; font-weight: bold; font-size: 8px; 
+            display: flex; align-items: center; justify-content: center; text-align: center;
+        }
+        .e-stop-btn:active { transform: scale(0.95); box-shadow: none; }
+
+        .power-switch {
+            background: #f3f4f6; color: #9ca3af; padding: 6px 12px; border-radius: 20px;
+            font-size: 11px; font-weight: bold; cursor: pointer; border: 1px solid #e5e7eb;
+            display: flex; align-items: center; gap: 5px;
+        }
+        .power-switch.on { background: #d1fae5; color: #059669; border-color: #10b981; }
+
+        .lcd-screen {
+            background: #1f2937; color: #10b981; /* Dark screen, green text */
+            border-radius: 8px; padding: 12px; font-family: 'Roboto Mono', monospace; font-size: 13px;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.5);
+        }
+        .lcd-row { display: flex; justify-content: space-between; margin-bottom: 4px; }
+        .lcd-divider { border-bottom: 1px dashed #374151; margin: 8px 0; }
+        .lcd-grip-status { color: #f472b6; font-weight: bold; } /* Rosa en pantalla */
+
+        .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 5px; }
+
+        .key {
+            height: 45px; border: none; border-radius: 8px; cursor: pointer;
+            font-size: 12px; font-weight: bold; color: #4b5563; background: #f3f4f6;
+            box-shadow: 0 2px 0 #d1d5db; transition: all 0.1s;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+        .key:active { transform: translateY(2px); box-shadow: none; }
+        .key span { font-size: 8px; opacity: 0.6; font-weight: normal; margin-top: 2px; }
+
+        .key.primary { background: #8b5cf6; color: white; box-shadow: 0 2px 0 #7c3aed; } /* Morado */
+        .key.action { background: #10b981; color: white; box-shadow: 0 2px 0 #059669; } /* Verde */
+        .key.warn { background: #f59e0b; color: white; box-shadow: 0 2px 0 #d97706; } /* Amarillo */
+        .key.danger { background: #ec4899; color: white; box-shadow: 0 2px 0 #db2777; } /* Rosa */
+
+        .span-2 { grid-column: span 2; }
+    </style>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <script type="importmap">
+        { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+    </script>
+</head>
+<body>
+
+    <div class="top-hud">
+        <div class="hud-title">ROBOT <span style="font-weight:300; color:#374151;">SCARA LAS MADRINAS </span></div>
+        
+        <div class="indicators-group">
+            <button id="toggle-pendant-btn" onclick="togglePendantDisplay()">PENDANT ON/OFF</button>
+            
+            <div class="led-box">
+                <div id="led-server" class="led"></div>
+                <span class="led-label">SERVER</span>
+            </div>
+            <div class="led-box">
+                <div id="led-robot" class="led"></div>
+                <span class="led-label">ROBOT</span>
+            </div>
+            <div class="led-box">
+                <div id="led-estop" class="led"></div>
+                <span class="led-label" style="color:#ef4444;">E-STOP</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="control-sidebar tech-font">
+        <div class="sidebar-section" id="ik-box">
+            <div class="section-header">
+                <span>CINEMÁTICA INVERSA</span>
+                <span style="color:#8b5cf6;">● ARCO</span>
+            </div>
+            <div class="input-row"><label>X</label><input type="number" id="inpX" value="28.0" step="0.5"></div>
+            <div class="input-row"><label>Y</label><input type="number" id="inpY" value="0.0" step="0.5"></div>
+            <div class="input-row"><label>Z</label><input type="number" id="inpZ" value="0.0" step="0.5"></div>
+            <button onclick="enviarIK()" class="btn-action btn-ik">MOVER (IK)</button>
+            <div id="ik-msg" class="status-msg">ESPERANDO...</div>
+        </div>
+
+        <div class="sidebar-section" id="linear-box">
+            <div class="section-header">
+                <span>CONTROL LINEAL</span>
+                <span style="color:#ec4899;">● RECTO</span>
+            </div>
+            <div class="input-row"><label>X</label><input type="number" id="linX" value="30.0" step="0.5"></div>
+            <div class="input-row"><label>Y</label><input type="number" id="linY" value="5.0" step="0.5"></div>
+            <div class="input-row"><label>Z</label><input type="number" id="linZ" value="0.0" step="0.5"></div>
+            <button onclick="enviarLineal()" class="btn-action btn-lin">MOVER (LINEAL)</button>
+            <div id="lin-msg" class="status-msg">ESPERANDO...</div>
+        </div>
+    </div>
+
+    <div id="pendant-container">
+        <div class="pendant-case">
+            <div class="pendant-header">
+                <div id="pwrBtn" class="power-switch" onclick="togglePower()">
+                    <div style="width:8px; height:8px; border-radius:50%; background:currentColor;"></div>
+                    MOTORS OFF
+                </div>
+                <div class="e-stop-btn" onclick="emergencia()">STOP</div>
+            </div>
+
+            <div class="lcd-screen">
+                <div class="lcd-row">
+                    <span id="wifiStatus">WIFI: OK</span>
+                    <span id="speedOvr">SPD: 50%</span>
+                </div>
+                <div class="lcd-divider"></div>
+                <div class="lcd-row"><span>J1 (BASE):</span> <span id="lcd-q1">0.0</span>°</div>
+                <div class="lcd-row"><span>J2 (ARM) :</span> <span id="lcd-q2">0.0</span>°</div>
+                <div class="lcd-row"><span>J3 (ELEV):</span> <span id="lcd-z">0.0</span>cm</div>
+                <div class="lcd-divider"></div>
+                <div class="lcd-row">
+                    <span>GRIPPER:</span> 
+                    <span id="lcd-grip" class="lcd-grip-status">OPEN</span>
+                </div>
+                <div class="lcd-row" style="margin-top:5px; justify-content:center; color:#9ca3af;">
+                    <span id="sysMsg">READY TO JOG</span>
+                </div>
+            </div>
+
+            <div class="keypad">
+                <button class="key" onclick="changeSpeed(-5)">SPD -</button>
+                <div class="key" style="background:#fff; font-size:14px; color:#8b5cf6;" id="keypadSpeed">50%</div>
+                <button class="key" onclick="changeSpeed(5)">SPD +</button>
+
+                <button class="key primary" onmousedown="startJog('q1', 1)" onmouseup="stopJog()" onmouseleave="stopJog()">J1 +<span>IZQ</span></button>
+                <button class="key" onclick="goHome()">HOME</button>
+                <button class="key primary" onmousedown="startJog('q1', -1)" onmouseup="stopJog()" onmouseleave="stopJog()">J1 -<span>DER</span></button>
+
+                <button class="key primary" onmousedown="startJog('q2', 1)" onmouseup="stopJog()" onmouseleave="stopJog()">J2 +<span>IZQ</span></button>
+                <button class="key warn" onclick="resetToZero()">RESET</button>
+                <button class="key primary" onmousedown="startJog('q2', -1)" onmouseup="stopJog()" onmouseleave="stopJog()">J2 -<span>DER</span></button>
+
+                <button class="key primary" onmousedown="startJog('z', -1)" onmouseup="stopJog()" onmouseleave="stopJog()">J3 +<span>SUBIR</span></button>
+                <button class="key danger" onclick="toggleGrip()">GRIP</button>
+                <button class="key primary" onmousedown="startJog('z', 1)" onmouseup="stopJog()" onmouseleave="stopJog()">J3 -<span>BAJAR</span></button>
+
+                <button class="key span-2" style="background:#fff; border:1px solid #d1d5db;" onclick="guardarPunto()">GUARDAR PUNTO</button>
+                <button class="key action" onclick="ejecutarRutina()">RUN</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="bottom-dashboard tech-font">
+        <div class="dashboard-panel">
+            <div class="dash-title">JOINT DATA</div>
+            <div class="data-grid">
+                <div class="data-item"><span>J1:</span> <span id="textQ1" class="data-val">0.0°</span></div>
+                <div class="data-item"><span>J2:</span> <span id="textQ2" class="data-val">0.0°</span></div>
+                <div class="data-item"><span>J3:</span> <span id="textZ" class="data-val">0.0</span></div>
+            </div>
+        </div>
+
+        <div class="dashboard-panel">
+            <div class="dash-title">WORLD COORDINATES</div>
+            <div class="data-grid">
+                <div class="data-item"><span>X:</span> <span id="textX" class="data-val">0.00</span></div>
+                <div class="data-item"><span>Y:</span> <span id="textY" class="data-val">0.00</span></div>
+                <div class="data-item"><span>Z:</span> <span id="textZ_world" class="data-val">0.00</span></div>
+            </div>
+        </div>
+
+        <div class="dashboard-panel" style="min-width:280px;">
+            <div class="dash-title">TRANSFORMATION MATRIX (T)</div>
+            <div class="matrix-grid" id="matrix-display">
+                </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+
+        // --- 1. CONFIGURACIÓN THREE.JS (FONDO CLARO) ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xf3f4f6); // Gris muy claro
+        scene.fog = new THREE.Fog(0xf3f4f6, 100, 300);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(50, 50, 70);
+        camera.lookAt(0, 10, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        document.body.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.target.set(0, 10, 0);
+
+        // --- ILUMINACIÓN (AJUSTADA PARA FONDO CLARO) ---
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.8); // Más luz ambiente
+        scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+        dirLight.position.set(50, 100, 50);
+        dirLight.castShadow = true;
+        scene.add(dirLight);
+
+        // --- GRID Y PISO ---
+        const gridHelper = new THREE.GridHelper(100, 20, 0x9ca3af, 0xe5e7eb); // Grid gris sutil
+        scene.add(gridHelper);
+
+        // --- MATERIALES REDISEÑADOS ---
+        // 1. Robot Morado
+        const matPurple = new THREE.MeshStandardMaterial({ 
+            color: 0x8b5cf6, // Morado vibrante
+            roughness: 0.4, 
+            metalness: 0.1 
+        });
+        
+        // 2. Base un poco más oscura para contraste
+        const matDarkBase = new THREE.MeshStandardMaterial({ 
+            color: 0x6d28d9, 
+            roughness: 0.5 
+        });
+
+        // 3. Gripper INACTIVO (Morado Oscuro)
+        const matGripperInactive = new THREE.MeshStandardMaterial({ 
+            color: 0x4c1d95, 
+            roughness: 0.3 
+        });
+
+        // 4. Gripper ACTIVO (Rosa Neón)
+        const matGripperActive = new THREE.MeshStandardMaterial({ 
+            color: 0xec4899, 
+            emissive: 0xdb2777,
+            emissiveIntensity: 0.2,
+            roughness: 0.2 
+        });
+
+        // --- MODELO ROBOT ---
+        const KIN_L1 = 28.98;
+        const KIN_L2 = 12.47; 
+        const KIN_BASE_H = 13.6;
+        const KIN_Z_TRAVEL = 5.5;
+        const VIS_BASE_H = 11.0;
+        const VIS_ARM2_H = 15.0; 
+        const VIS_ARM1_H = 2.5;
+
+        // Grupos
+        const baseGroup = new THREE.Group();
+        baseGroup.position.set(0.064, 0, -0.058);
+        scene.add(baseGroup);
+
+        const pivotQ1 = new THREE.Group();
+        pivotQ1.position.y = KIN_BASE_H; 
+        scene.add(pivotQ1);
+
+        const pivotQ2 = new THREE.Group();
+        pivotQ2.position.set(8.21, -2.28, -0.21); 
+        pivotQ1.add(pivotQ2);
+
+        const zPistonGroup = new THREE.Group();
+        const z_retracted_y = (VIS_ARM2_H / 2) - (VIS_ARM1_H / 2);
+        zPistonGroup.position.set(KIN_L2 + 20.77, z_retracted_y + 2.28, 0.21);
+        pivotQ2.add(zPistonGroup);
+
+        const gripperGroup = new THREE.Group();
+        const zRodLength = KIN_Z_TRAVEL + (VIS_ARM2_H / 2);
+        gripperGroup.position.y = -zRodLength;
+        zPistonGroup.add(gripperGroup);
+
+        // Loader
+        const loader = new STLLoader();
+        const basePath = '/static/models/';
+        
+        // Array global para guardar las mallas del gripper y cambiarles el color luego
+        window.gripperMeshes = [];
+
+        function loadSTL(file, mat, parent, pos, rot) {
+            loader.load(encodeURI(basePath + file), geo => {
+                geo.computeVertexNormals();
+                const mesh = new THREE.Mesh(geo, mat);
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+                mesh.position.set(...pos);
+                mesh.rotation.set(...rot);
+                mesh.scale.set(0.1, 0.1, 0.1);
+                parent.add(mesh);
+                
+                // Si es el gripper, lo guardamos en la lista para cambiar color
+                if(file.includes('FINAL')) { 
+                     window.gripperMeshes.push(mesh);
+                }
+            });
+        }
+
+        // Carga con los nuevos colores
+        loadSTL('BASE.STL', matDarkBase, baseGroup, [-8.97, 0.08, 8.09], [-1.57, 0, 0]);
+        loadSTL('ESLABON1.STL', matPurple, pivotQ1, [-2.04, -2.07, 2.10], [-1.56, 0.003, 0.0002]);
+        loadSTL('ESLABON123.STL', matPurple, pivotQ2, [-6.62736, 0.0, 2.13732], [-1.57080, 0.0, 0.0]);
+        
+        // El gripper empieza inactivo (Morado Oscuro)
+        loadSTL('ESLABONFINAL.STL', matGripperInactive, gripperGroup, [-39.97, 2.43, 1.21], [-1.54, 0, 0]);
+
+        // --- SOCKET.IO ---
+        window.socket = io();
+        
+        // Estado
+        let currentQ1 = 0, currentQ2 = 0, currentZ = 0;
+        let gripState = 0;
+        let motorOn = false;
+        let jogInterval = null;
+        let jogSpeedPercent = 50;
+        let isJogging = false;
+
+        // Elementos DOM
+        const lcdQ1 = document.getElementById('lcd-q1');
+        const lcdQ2 = document.getElementById('lcd-q2');
+        const lcdZ = document.getElementById('lcd-z');
+        const sysMsg = document.getElementById('sysMsg');
+        const pwrBtn = document.getElementById('pwrBtn');
+        const ledServer = document.getElementById('led-server');
+        const ledRobot = document.getElementById('led-robot');
+
+        window.socket.on('connect', () => {
+            ledServer.classList.add('on-green');
+            sysMsg.innerText = "SERVER ONLINE";
+        });
+        window.socket.on('disconnect', () => {
+            ledServer.classList.remove('on-green');
+            sysMsg.innerText = "OFFLINE";
+        });
+
+        window.socket.on('actualizar_gemelo', (data) => {
+            if (!data || !data.angulos) return;
+
+            // 1. Cinemática Visual
+            const rad = Math.PI / 180;
+            pivotQ1.rotation.y = data.angulos.q1 * rad;
+            pivotQ2.rotation.y = data.angulos.q2 * rad;
+            zPistonGroup.position.y = (z_retracted_y + 2.28) - data.angulos.z; // Ajuste Z corregido
+
+            // 2. CAMBIO DE COLOR DEL GRIPPER
+            const isGripperActive = (data.angulos.grip === 1);
+            const targetMat = isGripperActive ? matGripperActive : matGripperInactive;
+            
+            // Recorremos las mallas del gripper y actualizamos material
+            if (window.gripperMeshes) {
+                window.gripperMeshes.forEach(mesh => {
+                    mesh.material = targetMat;
+                });
+            }
+
+            // 3. Telemetría Bottom Dashboard
+            document.getElementById('textQ1').innerText = data.angulos.q1.toFixed(1) + "°";
+            document.getElementById('textQ2').innerText = data.angulos.q2.toFixed(1) + "°";
+            document.getElementById('textZ').innerText = data.angulos.z.toFixed(1) + " cm";
+            if(data.coords && data.coords.final){
+                document.getElementById('textX').innerText = data.coords.final.x.toFixed(2);
+                document.getElementById('textY').innerText = data.coords.final.y.toFixed(2);
+                document.getElementById('textZ_world').innerText = data.coords.final.z.toFixed(2);
+                if(data.coords.matrix) updateMatrix(data.coords.matrix);
+            }
+            
+            // 4. Actualizar LCD Pendant
+            if(!isJogging) {
+                currentQ1 = data.angulos.q1;
+                currentQ2 = data.angulos.q2;
+                currentZ = data.angulos.z;
+                gripState = data.angulos.grip;
+                
+                lcdQ1.innerText = currentQ1.toFixed(1);
+                lcdQ2.innerText = currentQ2.toFixed(1);
+                lcdZ.innerText = currentZ.toFixed(1);
+                const gripTxt = document.getElementById('lcd-grip');
+                gripTxt.innerText = gripState ? "CLOSED" : "OPEN";
+                gripTxt.style.color = gripState ? "#ec4899" : "#4b5563"; // Rosa si activo
+            }
+
+            // 5. LEDs
+            if(data.status) {
+                if(data.status.robot_connected) ledRobot.classList.add('on-purple');
+                else ledRobot.classList.remove('on-purple');
+                
+                if(data.status.estop) document.getElementById('led-estop').classList.add('on-red');
+                else document.getElementById('led-estop').classList.remove('on-red');
+            }
+        });
+
+        // Notificaciones
+        window.socket.on('notificacion', (data) => {
+            const msg = data.msg;
+            document.getElementById('ik-msg').innerText = msg;
+            document.getElementById('lin-msg').innerText = msg;
+            sysMsg.innerText = msg.toUpperCase();
+        });
+
+        // --- FUNCIONES CONTROL ---
+        window.togglePower = function() {
+            motorOn = !motorOn;
+            if(motorOn) {
+                pwrBtn.classList.add('on');
+                pwrBtn.innerHTML = "<div style='width:8px; height:8px; border-radius:50%; background:currentColor;'></div> MOTORS ON";
+                sysMsg.innerText = "MOTORS ENABLED";
+            } else {
+                pwrBtn.classList.remove('on');
+                pwrBtn.innerHTML = "<div style='width:8px; height:8px; border-radius:50%; background:currentColor;'></div> MOTORS OFF";
+                sysMsg.innerText = "MOTORS DISABLED";
+            }
+        };
+
+        window.changeSpeed = function(delta) {
+            jogSpeedPercent += delta;
+            if(jogSpeedPercent > 100) jogSpeedPercent = 100;
+            if(jogSpeedPercent < 5) jogSpeedPercent = 5;
+            document.getElementById('speedOvr').innerText = "SPD: " + jogSpeedPercent + "%";
+            document.getElementById('keypadSpeed').innerText = jogSpeedPercent + "%";
+            window.socket.emit('cambiar_velocidad', { velocidad: jogSpeedPercent });
+        };
+
+        window.startJog = function(axis, dir) {
+            if(!motorOn) { sysMsg.innerText = "ENABLE MOTORS!"; return; }
+            if(jogInterval) return;
+            isJogging = true;
+            sysMsg.innerText = "MOVING " + axis.toUpperCase();
+            
+            const doStep = () => {
+                let factor = jogSpeedPercent / 100.0;
+                let step = (axis === 'z' ? 0.5 : 2.0) * factor * dir; 
+
+                if(axis === 'q1') currentQ1 += step;
+                if(axis === 'q2') currentQ2 += step;
+                if(axis === 'z') currentZ += step;
+
+                if(currentQ1 > 90) currentQ1 = 90; if(currentQ1 < -90) currentQ1 = -90;
+                if(currentQ2 > 90) currentQ2 = 90; if(currentQ2 < -90) currentQ2 = -90;
+                if(currentZ > 4.3) currentZ = 4.3; if(currentZ < 0) currentZ = 0;
+
+                window.socket.emit('comando_manual', { q1: currentQ1, q2: currentQ2, z: currentZ, grip: gripState });
+                
+                lcdQ1.innerText = currentQ1.toFixed(1);
+                lcdQ2.innerText = currentQ2.toFixed(1);
+                lcdZ.innerText = currentZ.toFixed(1);
+            };
+            doStep();
+            jogInterval = setInterval(doStep, 50);
+        };
+
+        window.stopJog = function() {
+            clearInterval(jogInterval);
+            jogInterval = null;
+            setTimeout(() => { isJogging = false; sysMsg.innerText = "READY"; }, 200);
+        };
+
+        window.toggleGrip = function() {
+            if(!motorOn) return;
+            gripState = gripState ? 0 : 1;
+            window.socket.emit('comando_manual', { q1: currentQ1, q2: currentQ2, z: currentZ, grip: gripState });
+        };
+
+        window.goHome = function() {
+            if(!motorOn) return;
+            sysMsg.innerText = "HOMING...";
+            const steps = 30;
+            let count = 0;
+            const dq1 = (0 - currentQ1)/steps;
+            const dq2 = (0 - currentQ2)/steps;
+            const dz = (0 - currentZ)/steps;
+            const interval = setInterval(() => {
+                currentQ1 += dq1; currentQ2 += dq2; currentZ += dz;
+                window.socket.emit('comando_manual', { q1: currentQ1, q2: currentQ2, z: currentZ, grip: gripState });
+                count++;
+                if(count >= steps) { 
+                    clearInterval(interval); 
+                    currentQ1=0; currentQ2=0; currentZ=0;
+                    sysMsg.innerText = "HOME REACHED";
+                }
+            }, 30);
+        };
+
+        window.resetToZero = window.goHome;
+
+        window.guardarPunto = function() {
+            window.socket.emit('guardar_punto', { q1: currentQ1, q2: currentQ2, z: currentZ, grip: gripState });
+            sysMsg.innerText = "POINT SAVED";
+        };
+
+        window.ejecutarRutina = function() {
+            if(!motorOn) { sysMsg.innerText = "ENABLE MOTORS!"; return; }
+            window.socket.emit('ejecutar_rutina');
+            sysMsg.innerText = "RUNNING...";
+        };
+
+        window.emergencia = function() {
+            window.socket.emit('emergency_stop');
+            sysMsg.innerText = "!!! E-STOP !!!";
+            motorOn = false;
+            pwrBtn.classList.remove('on');
+            stopJog();
+        };
+
+        window.enviarIK = function() {
+            const x = document.getElementById('inpX').value;
+            const y = document.getElementById('inpY').value;
+            const z = document.getElementById('inpZ').value;
+            document.getElementById('ik-msg').innerText = "CALCULATING...";
+            window.socket.emit('comando_ik', { x: x, y: y, z: z });
+        };
+
+        window.enviarLineal = function() {
+            const x = document.getElementById('linX').value;
+            const y = document.getElementById('linY').value;
+            const z = document.getElementById('linZ').value;
+            document.getElementById('lin-msg').innerText = "CALCULATING...";
+            window.socket.emit('comando_lineal', { x: x, y: y, z: z });
+        };
+        
+        window.togglePendantDisplay = function() {
+            const p = document.getElementById('pendant-container');
+            p.style.display = (p.style.display === 'none') ? 'block' : 'none';
+        }
+
+        function updateMatrix(mat) {
+            const grid = document.getElementById('matrix-display');
+            grid.innerHTML = '';
+            mat.forEach((val, i) => {
+                const d = document.createElement('div');
+                d.className = 'mat-cell';
+                if(i===3||i===7||i===11) d.classList.add('highlight');
+                d.innerText = val.toFixed(2);
+                grid.appendChild(d);
+            });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+    </script>
+</body>
+</html>
